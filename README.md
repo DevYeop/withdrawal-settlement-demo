@@ -4,6 +4,8 @@
 
 [HTML 시연 책자](https://devyeop.github.io/withdrawal-settlement-demo/)에서 흐름도와 실제 화면을 케이스별로 넘겨 볼 수 있습니다. 복제한 저장소에서는 `docs/index.html`을 브라우저로 열면 됩니다.
 
+[Visual Explainer 기획안](https://devyeop.github.io/withdrawal-settlement-demo/settlement-overview.html)에서는 인증 분기, 계정 복구, 관리자 집계를 한 페이지에서 비교합니다. 수정할 때는 `docs/settlement-overview.src.html`을 편집하고, 설치된 Visual Explainer의 `kit/render.mjs`에 이 파일 경로를 전달합니다.
+
 ## 실행
 
 저장소를 복제한 뒤 해당 폴더를 Claude Code에서 열고 **“해줘”**라고 입력하면 `CLAUDE.md`와 프로젝트 스킬에 따라 로컬 시연을 준비합니다.

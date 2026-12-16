@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko" data-register="blueprint">
+<head>
+<title>탈퇴 후 정산 기획 한눈에 보기</title>
+<link rel="stylesheet" href="kit.css" data-ve-kit>
+<style>
+.paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-4)}
+.path{padding:var(--s-4);border:1px solid var(--border);border-radius:var(--r-2)}
+.route{margin:var(--s-3) 0;padding-left:1.4em}
+.route li+li{margin-top:var(--s-2)}
+h1,h2,p,figcaption{word-break:keep-all;overflow-wrap:anywhere}
+.scroll-note{display:none}
+@media(max-width:700px){.paths{grid-template-columns:1fr}}
+@media(max-width:700px){.scroll-note{display:block}}
+</style>
+</head>
+<body>
+<nav class="ve-toc" aria-label="기획안 목차"><div><a href="#gate">전체 흐름</a><a href="#cases">가입 경로별 분기</a><a href="#restore">계정 복구</a><a href="#ops">관리자 확인</a></div><span class="pos"></span></nav>
+<main>
+<header><h1>탈퇴 후 정산 기획 한눈에 보기</h1><p class="lead">가입할 때 등록한 연락처로 확인하면 정산액을 보여주고, 확인할 수 없으면 운영팀에 접수합니다.</p></header>
+<section id="gate">
+<figure>
+<ve-flow label="판매자가 등록 연락처를 인증하면 지급을 요청하고, 확인 수단이 없으면 운영팀에 접수합니다.">
+<ve-node id="start" at="2 1">탈퇴한 판매자</ve-node>
+<ve-node id="verify" at="2 2" key>연락처 확인</ve-node>
+<ve-node id="payout" at="1 3">정산 조회·요청</ve-node>
+<ve-node id="support" at="3 3">운영팀 확인 요청</ve-node>
+<ve-edge from="start" to="verify" label="가입 경로 선택"></ve-edge>
+<ve-edge from="verify" to="payout" label="인증 성공" hot></ve-edge>
+<ve-edge from="verify" to="support" label="연락처 사용 불가"></ve-edge>
+</ve-flow>
+<figcaption><span class="fig-n"></span>수취 권한을 확인하기 전에는 미정산 금액을 공개하지 않습니다.<span class="scroll-note">흐름도를 좌우로 밀어 전체를 볼 수 있습니다.</span></figcaption>
+</figure>
+</section>
+<section id="cases">
+<h2>가입 경로에 따라 인증 수단이 달라집니다</h2>
+<figure>
+<div class="paths">
+<article class="path"><h3>직접 가입</h3><ol class="route"><li>이름과 휴대폰 번호 입력</li><li>문자 인증번호 확인</li><li>미정산 <strong>29,000원</strong> 조회</li></ol><a href="direct.html">직접 가입 시연 보기</a></article>
+<article class="path"><h3>카카오·Google 가입</h3><ol class="route"><li>가입 경로와 저장된 이메일 입력</li><li>이메일 인증번호 확인</li><li>카카오 <strong>42,000원</strong>, Google <strong>36,000원</strong> 조회</li></ol><a href="social.html">소셜 가입 시연 보기</a></article>
+<article class="path"><h3>이메일 미제공</h3><ol class="route"><li>이메일 확인이 어렵다고 선택</li><li>운영팀에 확인 요청</li><li><strong>접수번호</strong> 확인</li></ol><a href="no-email.html">이메일 미제공 시연 보기</a></article>
+</div>
+<figcaption><span class="fig-n"></span>인증을 완료한 두 경로에서만 판매자가 금액을 조회합니다.</figcaption>
+</figure>
+</section>
+<section id="restore">
+<h2>새 아이디를 써도 기존 정산 기록을 이어 봅니다</h2>
+<figure>
+<ve-flow label="복구 전후에 판매자 번호와 거래 번호가 같으므로 지급 요청 기록도 유지됩니다.">
+<ve-node id="old" at="1 1">탈퇴 계정</ve-node>
+<ve-node id="new" at="3 1">복구 계정</ve-node>
+<ve-node id="ledger" at="2 2" key sub="29,000원">정산 S-102</ve-node>
+<ve-edge from="old" to="new" label="새 아이디 등록"></ve-edge>
+<ve-edge from="old" to="ledger" label="기존 기록 유지"></ve-edge>
+<ve-edge from="new" to="ledger" label="같은 거래 조회" hot></ve-edge>
+</ve-flow>
+<figcaption><span class="fig-n"></span>미정산 거래와 프로필이 남아 있으면 기존 계정을 복구합니다. 프로필을 파기한 판매자는 탈퇴 후 정산 창구를 이용합니다.</figcaption>
+</figure>
+<p><a href="restore.html">기존 계정 복구 시연 보기</a></p>
+</section>
+<section id="ops">
+<h2>접수된 거래도 지급 전에는 미정산으로 집계합니다</h2>
+<figure>
+<ve-bars unit="천원" max="110" label="예제 판매자 6명의 미정산액 합계는 260,000원입니다."><ve-bar value="110">활성</ve-bar><ve-bar value="42">카카오</ve-bar><ve-bar value="36">Google</ve-bar><ve-bar value="29" hot>직접 탈퇴</ve-bar><ve-bar value="24">이메일 미제공</ve-bar><ve-bar value="19">프로필 파기</ve-bar></ve-bars>
+<figcaption><span class="fig-n"></span>관리자는 전체 260,000원과 거래별 접수 상태를 확인합니다. 이메일 미제공 접수는 별도 목록에서 수취 권한을 확인합니다.</figcaption>
+</figure>
+<p><a href="admin.html">관리자 시연 보기</a> · <a href="index.html">시연 책자 목차</a></p>
+</section>
+<footer class="sources"><p>기획 근거 <a href="https://github.com/DevYeop/withdrawal-settlement-demo/blob/main/POLICY.md">정책표</a> · <a href="https://github.com/DevYeop/withdrawal-settlement-demo/blob/main/FLOW.md">Mermaid 원본</a></p></footer>
+</main>
+</body>
+</html>
