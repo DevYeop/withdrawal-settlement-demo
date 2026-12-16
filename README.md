@@ -6,6 +6,8 @@
 
 [Visual Explainer 기획안](https://devyeop.github.io/withdrawal-settlement-demo/settlement-overview.html)에서는 인증 분기, 계정 복구, 관리자 집계를 한 페이지에서 비교합니다. 수정할 때는 `docs/settlement-overview.src.html`을 편집하고, 설치된 Visual Explainer의 `kit/render.mjs`에 이 파일 경로를 전달합니다.
 
+[사용자 스토리맵](https://devyeop.github.io/withdrawal-settlement-demo/user-story-map.html)에서 사용자 행동과 기능을 현재 구현, 후속 검토, 실서비스 범위로 나눠 볼 수 있습니다. 카드를 더블클릭해 편집하거나 드래그해 옮기면 이 브라우저에 저장됩니다. **Export**로 JSON을 내려받을 수 있습니다.
+
 ## 실행
 
 저장소를 복제한 뒤 해당 폴더를 Claude Code에서 열고 **“해줘”**라고 입력하면 `CLAUDE.md`와 프로젝트 스킬에 따라 로컬 시연을 준비합니다.

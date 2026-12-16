@@ -1,0 +1,539 @@
+<!--
+  ============================================================================
+  USER STORY MAP TEMPLATE  (canonical style + functionality)
+  ============================================================================
+  A reusable, self-contained format for a "user story map."
+  Style: Agile-Sherpas 3-tier board (Activities > Tasks > Stories-by-Release).
+  Functionality: drag-drop cards, double-click inline edit, add/delete,
+  localStorage auto-save, JSON export + reset. No backend, no dependencies.
+
+  This file ships seeded with a FICTIONAL demo product ("Mealie", a weekly
+  meal-planning app) so you can see the format working before you reseed it.
+
+  TO MAKE A NEW MAP FOR YOUR OWN PRODUCT:
+    1. Swap the topbar .title / .sub text (product name).
+    2. Replace the `const SEED = {...}` block with your product's
+       activities (backbone), tasks (walking skeleton), releases, and stories.
+    3. Give `KEY` a product-unique value (e.g. 'myapp_story_map_v1') so each
+       product's board saves to its own localStorage slot.
+    4. Optionally retint --navy / --cyan / --amber to your product's brand.
+       These are just default colors, not "the" brand.
+  Drag-drop, edit, persistence, and export stay as-is.
+  ============================================================================
+-->
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>탈퇴 후 정산 — 사용자 스토리맵</title>
+<style>
+  :root{
+    --navy:#1E3A5F;        /* primary — user activities */
+    --navy-2:#274b78;
+    --cyan:#0EA5E9;        /* accent — user tasks */
+    --cyan-2:#38bdf8;
+    --amber:#FBBF24;       /* story cards */
+    --amber-soft:#FCD34D;
+    --bg:#eef2f6;
+    --surface:#ffffff;
+    --band:#dbe3ec;
+    --band-line:#334155;
+    --text:#0f172a;
+    --muted:#64748b;
+    --shadow:0 1px 2px rgba(15,23,42,.12),0 2px 8px rgba(15,23,42,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+
+  /* top chrome */
+  .topbar{background:var(--navy);color:#fff;height:52px;display:flex;align-items:center;
+    padding:0 20px;gap:14px;position:sticky;top:0;z-index:50;box-shadow:var(--shadow)}
+  .topbar .logo{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.2px}
+  .topbar .logo .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:0 0 0 3px rgba(14,165,233,.25)}
+  .topbar .title{font-size:15px}
+  .topbar .sub{color:#a9c0da;font-size:12.5px;font-weight:500;margin-left:2px}
+  .topbar .spacer{flex:1}
+  .topbar button{background:rgba(255,255,255,.10);color:#fff;border:1px solid rgba(255,255,255,.18);
+    padding:6px 12px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer;transition:.15s}
+  .topbar button:hover{background:rgba(255,255,255,.2)}
+  .topbar button.primary{background:var(--cyan);border-color:var(--cyan)}
+  .topbar button.primary:hover{background:var(--cyan-2)}
+
+  .hint{max-width:1600px;margin:14px auto 0;padding:0 22px;color:var(--muted);font-size:12.5px}
+  .hint b{color:var(--navy)}
+
+  .board-wrap{overflow-x:auto;padding:14px 22px 60px}
+  .board{min-width:max-content;margin:0 auto}
+
+  /* row scaffolding */
+  .row-label{font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--navy);
+    text-transform:uppercase;margin:16px 0 8px;display:flex;align-items:baseline;gap:8px}
+  .row-label small{font-weight:600;color:var(--muted);letter-spacing:.3px;text-transform:none;font-size:11px}
+
+  .lane-row{display:flex;gap:14px;align-items:flex-start}
+  .col{width:190px;flex:0 0 190px;display:flex;flex-direction:column;gap:8px}
+
+  /* cards */
+  .card{border-radius:9px;padding:9px 11px;font-size:12.5px;line-height:1.32;font-weight:600;
+    box-shadow:var(--shadow);cursor:grab;position:relative;user-select:none;
+    border:1px solid rgba(15,23,42,.06);transition:transform .08s,box-shadow .12s}
+  .card:active{cursor:grabbing}
+  .card.dragging{opacity:.45;transform:scale(.98)}
+  .card .del{position:absolute;top:3px;right:5px;width:16px;height:16px;border:none;background:transparent;
+    color:inherit;opacity:0;cursor:pointer;font-size:14px;line-height:1;border-radius:4px}
+  .card:hover .del{opacity:.55}
+  .card .del:hover{opacity:1;background:rgba(0,0,0,.12)}
+  .card[contenteditable="true"]{cursor:text;outline:2px solid var(--cyan);box-shadow:0 0 0 4px rgba(14,165,233,.18)}
+
+  .card.activity{background:var(--navy);color:#fff;font-weight:700;min-height:46px;display:flex;align-items:center}
+  .card.task{background:var(--cyan);color:#06283a;font-weight:700}
+  .card.story{background:var(--amber);color:#3a2c00}
+  .card.story.next{background:var(--amber-soft)}
+  .card.story.later{background:#fde9b0}
+
+  /* add button */
+  .add{border:1.5px dashed #b6c2d1;background:transparent;color:var(--muted);border-radius:9px;
+    padding:7px;font-size:12px;font-weight:600;cursor:pointer;width:100%;transition:.15s}
+  .add:hover{border-color:var(--cyan);color:var(--cyan);background:rgba(14,165,233,.06)}
+
+  /* release bands */
+  .band{margin-top:10px;border-radius:12px;background:var(--band);padding:10px 12px 14px;position:relative}
+  .band-head{display:flex;align-items:center;gap:10px;margin:0 0 10px 2px}
+  .band-tag{background:var(--band-line);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.5px;
+    padding:4px 10px;border-radius:20px;text-transform:uppercase}
+  .band-name{font-weight:700;font-size:13px;color:var(--navy)}
+  .band-name small{font-weight:500;color:var(--muted);font-size:12px}
+  .band-row{display:flex;gap:14px;align-items:flex-start}
+  .dropzone{width:190px;flex:0 0 190px;display:flex;flex-direction:column;gap:8px;min-height:30px;
+    border-radius:8px;padding:2px;transition:background .12s}
+  .dropzone.over{background:rgba(14,165,233,.12);outline:2px dashed var(--cyan)}
+
+  .foot{max-width:1600px;margin:8px auto 0;padding:0 22px;color:var(--muted);font-size:11.5px}
+  .saved{color:var(--cyan);font-weight:600}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="logo"><span class="dot"></span><span class="title">탈퇴 후 정산</span></div>
+    <span class="sub">사용자 스토리맵</span>
+    <div class="spacer"></div>
+    <span id="savenote" class="saved" style="font-size:12px;margin-right:6px"></span>
+    <button onclick="addActivity()">+ Activity</button>
+    <button onclick="exportJSON()">Export</button>
+    <button onclick="resetBoard()">Reset</button>
+    <button class="primary" onclick="saveBoard()">Save</button>
+  </div>
+
+  <p class="hint">
+    <b>Double-click</b> any card to edit its text. <b>Drag</b> cards to move them (stories can move between columns and releases).
+    Hover a card for the <b>×</b> to delete. Everything auto-saves to this browser; <b>Export</b> downloads the JSON.
+  </p>
+
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+  <p class="foot">카드 수정은 이 브라우저에 저장됩니다. <a href="index.html">시연 책자</a> · <a href="story-map-template.LICENSE.txt">템플릿 라이선스</a></p>
+
+<script>
+/* ---------- seed data: "Mealie", a fictional weekly meal-planning app ---------- */
+/* Replace this entire SEED block with your own product's map. */
+const SEED = {
+  "activities": [
+    {
+      "id": "a1",
+      "text": "정산 창구 찾기",
+      "tasks": [
+        "t1_1",
+        "t1_2"
+      ]
+    },
+    {
+      "id": "a2",
+      "text": "등록 연락처 확인",
+      "tasks": [
+        "t2_1",
+        "t2_2",
+        "t2_3"
+      ]
+    },
+    {
+      "id": "a3",
+      "text": "미정산 내역 확인",
+      "tasks": [
+        "t3_1",
+        "t3_2"
+      ]
+    },
+    {
+      "id": "a4",
+      "text": "지급 요청 접수",
+      "tasks": [
+        "t4_1",
+        "t4_2"
+      ]
+    },
+    {
+      "id": "a5",
+      "text": "이메일 예외 접수",
+      "tasks": [
+        "t5_1",
+        "t5_2"
+      ]
+    },
+    {
+      "id": "a6",
+      "text": "기존 계정 복구",
+      "tasks": [
+        "t6_1",
+        "t6_2",
+        "t6_3"
+      ]
+    },
+    {
+      "id": "a7",
+      "text": "관리자 처리",
+      "tasks": [
+        "t7_1",
+        "t7_2"
+      ]
+    }
+  ],
+  "tasks": {
+    "t1_1": "탈퇴 후 정산 열기",
+    "t1_2": "가입 경로 선택",
+    "t2_1": "이름·휴대폰 입력",
+    "t2_2": "소셜 이메일 입력",
+    "t2_3": "인증번호 제출",
+    "t3_1": "예정 금액 확인",
+    "t3_2": "정산 예정일 확인",
+    "t4_1": "정산 건 선택",
+    "t4_2": "접수 결과 확인",
+    "t5_1": "운영팀 확인 요청",
+    "t5_2": "접수번호 보관",
+    "t6_1": "복구 가능 여부 확인",
+    "t6_2": "새 아이디 등록",
+    "t6_3": "같은 거래 다시 조회",
+    "t7_1": "판매자별 예정액 조회",
+    "t7_2": "정산 요청과 예외 접수 확인"
+  },
+  "releases": [
+    {
+      "tag": "데모",
+      "name": "현재 구현",
+      "note": "시연 앱에서 확인"
+    },
+    {
+      "tag": "후속 검토",
+      "name": "운영 절차",
+      "note": "미구현 · 우선순위 제안"
+    },
+    {
+      "tag": "범위 밖",
+      "name": "실서비스 연동",
+      "note": "미구현 · 별도 기획"
+    }
+  ],
+  "stories": {
+    "r1|a1": [
+      {
+        "id": "s1",
+        "text": "직접 가입·카카오·Google 분기"
+      }
+    ],
+    "r1|a2": [
+      {
+        "id": "s2",
+        "text": "문자·이메일 인증번호 발급"
+      },
+      {
+        "id": "s3",
+        "text": "만료·오입력 안내"
+      },
+      {
+        "id": "s4",
+        "text": "발급·시도 횟수 제한"
+      }
+    ],
+    "r1|a3": [
+      {
+        "id": "s5",
+        "text": "인증한 판매자의 거래만 표시"
+      },
+      {
+        "id": "s6",
+        "text": "프로필 파기 후 정산 조회"
+      }
+    ],
+    "r1|a4": [
+      {
+        "id": "s7",
+        "text": "정산번호당 한 번 접수"
+      },
+      {
+        "id": "s8",
+        "text": "이미 접수한 건의 상태 표시"
+      }
+    ],
+    "r1|a5": [
+      {
+        "id": "s9",
+        "text": "정산액을 숨기고 접수번호 표시"
+      }
+    ],
+    "r1|a6": [
+      {
+        "id": "s10",
+        "text": "기존 판매자 번호와 요청 기록 유지"
+      }
+    ],
+    "r1|a7": [
+      {
+        "id": "s11",
+        "text": "전체 미정산액 260,000원"
+      },
+      {
+        "id": "s12",
+        "text": "요청 접수 건 필터"
+      },
+      {
+        "id": "s13",
+        "text": "운영팀 접수 목록"
+      }
+    ],
+    "r2|a5": [
+      {
+        "id": "s14",
+        "text": "거래 자료와 수취 권한 확인"
+      },
+      {
+        "id": "s15",
+        "text": "확인 결과 안내 절차"
+      }
+    ],
+    "r2|a7": [
+      {
+        "id": "s16",
+        "text": "연락처 보관 근거와 기간 확정"
+      }
+    ],
+    "r3|a1": [
+      {
+        "id": "s17",
+        "text": "실제 카카오·Google 로그인 연동"
+      }
+    ],
+    "r3|a4": [
+      {
+        "id": "s18",
+        "text": "실제 지급과 완료 상태 반영"
+      }
+    ]
+  }
+};
+
+const KEY='withdrawal_settlement_story_map_v1';
+let state = load();
+
+function load(){
+  try{ const s=localStorage.getItem(KEY); if(s) return JSON.parse(s);}catch(e){}
+  return JSON.parse(JSON.stringify(SEED));
+}
+let uidc = 1000;
+const uid = p => p+(++uidc);
+
+/* ---------- render ---------- */
+function render(){
+  const b=document.getElementById('board');
+  b.innerHTML='';
+
+  // Activities row
+  b.appendChild(rowLabel('User Activities','the backbone'));
+  const actRow=div('lane-row');
+  state.activities.forEach(a=>{
+    const col=div('col'); col.dataset.act=a.id;
+    col.appendChild(makeCard(a.text,'activity',()=>delActivity(a.id),null,a.id,'activity'));
+    actRow.appendChild(col);
+  });
+  b.appendChild(actRow);
+
+  // Tasks row
+  b.appendChild(rowLabel('User Tasks','the walking skeleton'));
+  const taskRow=div('lane-row');
+  state.activities.forEach(a=>{
+    const col=div('col'); col.dataset.act=a.id;
+    a.tasks.forEach(tid=>{
+      col.appendChild(makeCard(state.tasks[tid]||'',' task',()=>delTask(a.id,tid),null,tid,'task'));
+    });
+    const add=document.createElement('button');
+    add.className='add'; add.textContent='+ task';
+    add.onclick=()=>addTask(a.id);
+    col.appendChild(add);
+    taskRow.appendChild(col);
+  });
+  b.appendChild(taskRow);
+
+  // Release bands
+  b.appendChild(rowLabel('User Stories','sliced into releases'));
+  state.releases.forEach((rel,ri)=>{
+    const rk='r'+(ri+1);
+    const band=div('band');
+    const head=div('band-head');
+    head.innerHTML=`<span class="band-tag">${rel.tag}</span><span class="band-name">${rel.name} <small>· ${rel.note}</small></span>`;
+    band.appendChild(head);
+    const brow=div('band-row');
+    state.activities.forEach(a=>{
+      const dz=div('dropzone'); dz.dataset.rel=rk; dz.dataset.act=a.id;
+      const key=rk+'|'+a.id;
+      (state.stories[key]||[]).forEach(st=>{
+        const cls='story'+(ri===1?' next':ri===2?' later':'');
+        dz.appendChild(makeCard(st.text,cls,()=>delStory(key,st.id),{key,rel:rk,act:a.id},st.id,'story'));
+      });
+      const add=document.createElement('button');
+      add.className='add'; add.textContent='+ story';
+      add.onclick=()=>addStory(key);
+      dz.appendChild(add);
+      wireDrop(dz);
+      brow.appendChild(dz);
+    });
+    band.appendChild(brow);
+    b.appendChild(band);
+  });
+}
+
+function rowLabel(t,s){const d=div('row-label');d.innerHTML=`${t} <small>${s}</small>`;return d;}
+function div(c){const d=document.createElement('div');d.className=c;return d;}
+
+function makeCard(text,cls,onDel,dragMeta,itemId,kind){
+  const c=document.createElement('div');
+  c.className='card '+cls;
+  c.textContent=text;
+  c.draggable=true;
+  if(itemId){c.dataset.id=itemId; c.dataset.kind=kind;}
+  // delete
+  const x=document.createElement('button');
+  x.className='del'; x.textContent='×'; x.title='delete';
+  x.onmousedown=e=>e.stopPropagation();
+  x.onclick=e=>{e.stopPropagation();onDel();};
+  c.appendChild(x);
+  // edit
+  c.addEventListener('dblclick',()=>startEdit(c,text,cls,itemId,kind));
+  // drag
+  c.addEventListener('dragstart',e=>{
+    if(c.isContentEditable){e.preventDefault();return;}
+    c.classList.add('dragging');
+    dragged={el:c,id:itemId,kind:kind};
+    e.dataTransfer.effectAllowed='move';
+    try{e.dataTransfer.setData('text/plain',itemId||'');}catch(_){}
+  });
+  c.addEventListener('dragend',()=>{c.classList.remove('dragging');dragged=null;});
+  return c;
+}
+
+function startEdit(c){
+  const x=c.querySelector('.del'); if(x)x.style.display='none';
+  c.setAttribute('contenteditable','true');
+  c.focus();
+  document.execCommand&&document.execCommand('selectAll',false,null);
+  const finish=()=>{
+    c.removeAttribute('contenteditable');
+    if(x)x.style.display='';
+    const txt=c.textContent.trim();
+    commitText(c.dataset.kind,c.dataset.id,txt,c);
+  };
+  c.addEventListener('blur',finish,{once:true});
+  c.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();c.blur();}
+    if(e.key==='Escape'){c.blur();}
+  });
+}
+
+function commitText(kind,id,txt,cardEl){
+  if(kind==='task'){ state.tasks[id]=txt; }
+  else if(kind==='activity'){ const a=state.activities.find(a=>a.id===id); if(a)a.text=txt; }
+  else if(kind==='story'){
+    for(const k in state.stories){ const s=state.stories[k].find(s=>s.id===id); if(s){s.text=txt;break;} }
+  }
+  persist();
+}
+
+/* activities can be edited too — attach ids */
+function editableActivity(){}
+
+/* ---------- drag/drop for stories ---------- */
+let dragged=null;
+function wireDrop(dz){
+  dz.addEventListener('dragover',e=>{
+    if(!dragged||dragged.kind!=='story')return;
+    e.preventDefault();dz.classList.add('over');
+    e.dataTransfer.dropEffect='move';
+  });
+  dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+  dz.addEventListener('drop',e=>{
+    e.preventDefault();dz.classList.remove('over');
+    if(!dragged||dragged.kind!=='story')return;
+    moveStory(dragged.id, dz.dataset.rel+'|'+dz.dataset.act);
+  });
+}
+function moveStory(storyId,destKey){
+  let moved=null;
+  for(const k in state.stories){
+    const i=state.stories[k].findIndex(s=>s.id===storyId);
+    if(i>-1){moved=state.stories[k].splice(i,1)[0];break;}
+  }
+  if(!moved)return;
+  (state.stories[destKey] ||= []).push(moved);
+  persist();render();
+}
+
+/* ---------- add / delete ---------- */
+function addActivity(){
+  const id=uid('a');
+  state.activities.push({id,text:'New activity',tasks:[]});
+  persist();render();
+}
+function delActivity(id){
+  if(!confirm('Delete this activity, its tasks, and all its stories?'))return;
+  state.activities=state.activities.filter(a=>a.id!==id);
+  Object.keys(state.stories).forEach(k=>{ if(k.endsWith('|'+id)) delete state.stories[k]; });
+  persist();render();
+}
+function addTask(actId){
+  const a=state.activities.find(a=>a.id===actId);const id=uid('t');
+  state.tasks[id]='New task';a.tasks.push(id);persist();render();
+}
+function delTask(actId,tid){
+  const a=state.activities.find(a=>a.id===actId);
+  a.tasks=a.tasks.filter(t=>t!==tid);delete state.tasks[tid];persist();render();
+}
+function addStory(key){
+  (state.stories[key] ||= []).push({id:uid('s'),text:'New story'});persist();render();
+}
+function delStory(key,id){
+  state.stories[key]=(state.stories[key]||[]).filter(s=>s.id!==id);persist();render();
+}
+
+/* ---------- persistence ---------- */
+let saveTimer=null;
+function persist(){
+  localStorage.setItem(KEY,JSON.stringify(state));
+  const n=document.getElementById('savenote');
+  n.textContent='saved ✓';clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>n.textContent='',1400);
+}
+function saveBoard(){persist();}
+function resetBoard(){
+  if(!confirm('Reset the whole board to the seeded demo map? Your edits will be lost.'))return;
+  state=JSON.parse(JSON.stringify(SEED));persist();render();
+}
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='story-map.json';a.click();
+}
+
+render();
+</script>
+</body>
+</html>
